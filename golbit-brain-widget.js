@@ -54,7 +54,7 @@
   var all = function (sel, fn) { Array.prototype.forEach.call(root.querySelectorAll(sel), fn); };
 
   function applyCfg() {
-    var dark = B('theme', 'dark') !== 'light', st = host.style, side = B('side', 'left') === 'right', top = B('vertical', 'bottom') === 'top';
+    var dark = B('theme', 'dark') !== 'light', st = host.style, side = B('side', 'right') === 'right', top = B('vertical', 'bottom') === 'top';
     st.left = st.right = st.top = st.bottom = 'auto';
     st[side ? 'right' : 'left'] = (+B('offsetX', 14)) + 'px'; st[top ? 'top' : 'bottom'] = 'calc(' + (+B('offsetY', 14)) + 'px + env(safe-area-inset-' + (top ? 'top' : 'bottom') + ',0px))';
     wrap.style.flexDirection = top ? 'column-reverse' : 'column'; wrap.style.alignItems = side ? 'flex-end' : 'flex-start';
