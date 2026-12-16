@@ -3038,6 +3038,44 @@ render();
 </script>
 <script src="golbit-brain-widget.js?v=20261214b"></script>
 <script src="golbit-admin-cards.js?v=20261214b"></script>
+   <style id="gb-ui-polish">
+html body{padding-bottom:118px!important}
+#gl-chip{bottom:14px!important;left:14px!important}
+#tp-dash .kv,#tp-dash [style*="justify-content:space-between"]{flex-wrap:wrap!important;gap:4px 8px!important}
+#ozCh,#btcCh,#ch{unicode-bidi:isolate}
+</style>
+<script>
+(function(){
+  if(typeof setCh==="function"){
+    window.setCh=function(id,ch){
+      var e=document.getElementById(id); if(!e)return;
+      var s=(ch>=0?"+":"\u2212")+fa(Math.abs(ch),2)+"٪";
+      e.innerHTML='<bdi dir="ltr">'+s+'</bdi> (۲۴ساعت)';
+      e.className="sub "+(ch>=0?"up":"down");
+    };
+  }
+  var ltrKeys=["@","ALLOWED_ORIGIN","WARMING_UP","HEALTHY","DEGRADED","/engine/","v26.","v22.","v20."];
+  function fixBidi(){
+    var d=document.getElementById("tp-dash"); if(!d)return;
+    var els=d.querySelectorAll("span,div,small,b");
+    for(var i=0;i<els.length;i++){
+      var el=els[i];
+      if(el.children.length)continue;
+      var t=(el.textContent?el.textContent:"").trim();
+      if(!t)continue;
+      for(var j=0;j<ltrKeys.length;j++){
+        if(t.indexOf(ltrKeys[j])===0){el.setAttribute("dir","ltr"); el.style.unicodeBidi="isolate"; break;}
+      }
+      if(t.indexOf("چرا هشداری نیامد")>=0){
+        el.style.whiteSpace="normal";
+        if(el.parentElement)el.parentElement.style.flexWrap="wrap";
+      }
+    }
+  }
+  setInterval(fixBidi,2500);
+  document.addEventListener("click",function(){setTimeout(fixBidi,600);});
+})();
+</script>
 </body>
 
 </html>
