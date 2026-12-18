@@ -2,7 +2,8 @@
 (function () {
   const LS_KEY = 'gl_lang';
   const urlLang = new URLSearchParams(location.search).get('lang');
-  let lang = (urlLang === 'en' || urlLang === 'fa') ? urlLang : (localStorage.getItem(LS_KEY) || 'fa');
+  const isIranUser = /^fa/i.test(navigator.language || '') || (Intl.DateTimeFormat().resolvedOptions().timeZone === 'Asia/Tehran');
+let lang = (urlLang === 'en' || urlLang === 'fa') ? urlLang : (localStorage.getItem(LS_KEY) || (isIranUser ? 'fa' : 'en'));
   if (urlLang === 'en' || urlLang === 'fa') {
     try { localStorage.setItem(LS_KEY, lang); } catch (e) {}
   }
