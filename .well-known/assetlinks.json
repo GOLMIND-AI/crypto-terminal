@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "dev.workers.golijoon68.crypto_terminal.twa",
+        "sha256_cert_fingerprints": ["57:12:AC:71:16:23:A7:90:4D:FA:A4:A5:95:51:22:0F:CB:93:3B:EF:68:9C:0B:20:8B:FA:20:29:23:A6:67:51"]
+      }
+    }]
