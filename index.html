@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-   <script src="golbit-shim.js"></script>
+   <script src="golbit-shim.js"></script><script src="qr.js?v=160"></script>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://s3.tradingview.com https://*.tradingview.com; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; connect-src 'self' https: wss:; frame-src https:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="gl-version" content="v14.5-2026-11-27">
+<meta name="gl-version" content="16.0.0">
 <script>try{if(top!==self)top.location=self.location}catch(e){document.documentElement.style.display="none"}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>GOLBIT</title>
@@ -443,7 +443,7 @@ header>*:first-child{min-width:0;flex:1 1 auto}
 <h3>قلب GOLBIT چیست؟</h3>
 <p>GOLBIT سیگنال‌دهنده‌ی جادویی نیست؛ یک <b>فیلتر هوشمند چندلایه</b> است. سه موتور تحلیل، تا ۱۶ ارز منتخب تو (شامل بیت‌کوین، آلت‌کوین‌های برتر و زیکش ZEC) را بی‌وقفه می‌سنجند و بیشتر وقت‌ها می‌گویند: «الان وارد نشو». فقط وقتی چند شرط مستقل هم‌زمان برقرار باشد، سیگنال با محدوده‌ی ورود، حد ضرر و اهداف دقیق صادر می‌شود.</p>
 <ul>
-<li><b>موتور خودکار کوانت v14.5 (نمایشگر دیجیتال HUD):</b> به‌صورت خودکار کل ارزها را با ۸ لایه‌ی تحلیلی (ساختار بازار، SMC/ICT، پرایس‌اکشن، مومنتوم، VWAP، مشتقات، هماهنگی تایم‌فریم‌ها و همبستگی BTC) و کسر کارمزد واقعی LBank می‌سنجد.</li>
+<li><b>موتور خودکار کوانت v16.0 (نمایشگر دیجیتال HUD):</b> به‌صورت خودکار کل ارزها را با ۸ لایه‌ی تحلیلی (ساختار بازار، SMC/ICT، پرایس‌اکشن، مومنتوم، VWAP، مشتقات، هماهنگی تایم‌فریم‌ها و همبستگی BTC) و کسر کارمزد واقعی LBank می‌سنجد.</li>
 <li><b>اسکنر فرصت (چندساعته):</b> روند ۱ساعته و ۴ساعته، ساختار سقف و کف، حجم، جریان خریدار و فروشنده‌ی تهاجمی، جهت بیت‌کوین، فاندینگ، دامیننس تتر و RSI را کنار هم می‌سنجد و حمایت و مقاومت نزدیک را لحاظ می‌کند.</li>
 <li><b>اسکالپ (۱۰ تا ۲۰ دقیقه):</b> جریان سفارش‌های لحظه‌ای، دفتر سفارش، مشتقات و ساختار ۵ دقیقه‌ای را می‌سنجد و پیش از امتیازدهی گیت‌های اسپرد، لغزش، نوسان و عدم تعقیب قیمت را چک می‌کند.</li>
 <li><b>سپرهای ایمنی هوشمند:</b> قفل خودکار ۵ دقیقه قبل و بعد از بازگشایی بورس آمریکا، فیلتر متعادل شلوغی نسبت لانگ/شورت (L/S) و قفل ریسک پس از ضرر روزانه یا باخت‌های پیاپی.</li>
@@ -479,7 +479,7 @@ header>*:first-child{min-width:0;flex:1 1 auto}
 <li>سرویس ممکن است بدون اطلاع قبلی قطع یا تغییر کند.</li>
 </ul>
 
-<p dir="ltr" style="text-align:center;margin-top:16px"><b>GOLBIT v14.5 | See the Market. Catch the Signal.</b></p>
+<p dir="ltr" style="text-align:center;margin-top:16px"><b>GOLBIT 16.0 | See the Market. Catch the Signal.</b></p>
 <p style="text-align:center;color:var(--mute)">ابزار تحلیل، نه وعده سود؛ تصمیم نهایی همیشه با توست.</p>
 </div>
 </div>
@@ -489,7 +489,22 @@ header>*:first-child{min-width:0;flex:1 1 auto}
 <script>
 /* ① آدرس Worker برای همه‌ی کاربران ثابت است؛ کاربر لازم نیست چیزی تنظیم کند */
 const GL_API="https://api.sgzco.ir";
-const GL_V="v14.5";
+(function(){
+ const f=window.fetch
+ window.fetch=function(input,init){
+ if(typeof input==='string'&&input.startsWith(GL_API+'/')){
+   const u=new URL(input)
+   if(['/journal','/engine/weights','/engine/status','/lab/history','/lic/status'].includes(u.pathname)){
+     const headers=new Headers(init?.headers)
+     headers.set('X-GB-Uid',localStorage.getItem('gl_uid')||'')
+     if(localStorage.getItem('gbToken'))headers.set('Authorization','Bearer '+localStorage.getItem('gbToken'))
+     init={...init,headers,cache:'no-store'}
+   }
+ }
+ return f.call(this,input,init)
+ }
+})();
+const GL_V="16.0.0";
 (function(){const seen=new Set();addEventListener("error",e=>{try{const m=String(e.message||"").slice(0,140);if(!m||/Script error|ResizeObserver/i.test(m)||seen.size>=3||seen.has(m))return;seen.add(m);fetch(GL_API+"/report",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({m:m+" @"+(e.lineno||""),l:(localStorage.getItem("gl_uid")||"").slice(0,6),v:GL_V})}).catch(()=>{})}catch(x){}})})();
 </script>
 <script>
@@ -2290,14 +2305,14 @@ async function akey() {
   const L=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}};
   const API=(GL_API||(L('proxy')||'')).trim().replace(/\/+$/,'');
   let booted=false;const boot=()=>{if(booted)return;booted=true;if(window.__boot)window.__boot()};
-  if(!API){window.GL_PRO=true;boot();return}
+  if(!API){window.GL_PRO=false;return}
   const rnd=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>'abcdefghijklmnopqrstuvwxyz0123456789'[b%36]).join('');
   let uid=L('gl_uid');if(!uid||uid.length<12){uid=rnd(20);L('gl_uid',uid)}
   let dv=L('gl_dev');if(!dv||dv.length<8){dv=rnd(12);L('gl_dev',dv)}
   const call=async(p,extra,hd,ms)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||12000);try{const r=await fetch(API+'/lic/'+p+'?uid='+encodeURIComponent(uid)+'&dev='+dv+(extra||''),{signal:c.signal,headers:hd});return await r.json()}finally{clearTimeout(t)}};
   const $=id=>document.getElementById(id);
   const esc=t=>String(t).replace(/[<>&"]/g,'');
-  const cp=(txt,b)=>{const ok=()=>{const o=b.textContent;b.textContent='کپی شد ✓';setTimeout(()=>b.textContent=o,1500)};try{navigator.clipboard.writeText(txt).then(ok,ok)}catch(e){ok()}};
+  const cp=async(txt,b)=>{const prev=b.textContent;try{await navigator.clipboard.writeText(txt);b.textContent='کپی شد ✓'}catch{b.textContent='کپی نشد. دستی کپی کن';prompt('کپی دستی',txt)}setTimeout(()=>b.textContent=prev,1800)};
   const fmt=u=>{const h=(u-Date.now())/36e5;return h>=48?Math.floor(h/24)+' روز':Math.max(1,Math.round(h))+' ساعت'};
   const st=document.createElement('style');st.textContent=
    'body.gl-free #tp-sig>:not(.gl-lockcard),body.gl-free #tp-tools>:not(.gl-lockcard){display:none!important}'+
@@ -2320,7 +2335,7 @@ async function akey() {
    '#gl-chip{position:fixed;bottom:16px;left:10px;z-index:9000;font-size:11px;padding:5px 11px;border-radius:999px;background:var(--acbg,#17306a);color:#fff;border:1px solid var(--accent,#6c9bff);opacity:.95;cursor:pointer}';
   document.head.appendChild(st);
   const chip=(t,fn)=>{let c=$('gl-chip');if(!c){c=document.createElement('div');c.id='gl-chip';document.body.appendChild(c)}c.textContent=t;c.onclick=fn||null};
-  const PL=[{id:'y1',t:'سالانه',p:89.99,per:'ماهی ۷٫۵ تتر',tag:'به‌صرفه‌ترین · ۲۵٪ ارزان‌تر'},{id:'m3',t:'سه‌ماهه',p:26.99,per:'ماهی ۹ تتر',tag:'۱۰٪ ارزان‌تر'},{id:'m1',t:'ماهانه',p:9.99,per:'',tag:''}];
+  const PL=[{id:'elite',t:'Elite ماهانه',p:24.99,per:'API فقط خواندنی، ۹۰ درخواست دستیار در روز',tag:''},{id:'y1',t:'سالانه',p:89.99,per:'ماهی ۷٫۵ تتر',tag:'به‌صرفه‌ترین · ۲۵٪ ارزان‌تر'},{id:'m3',t:'سه‌ماهه',p:26.99,per:'ماهی ۹ تتر',tag:'۱۰٪ ارزان‌تر'},{id:'m1',t:'Pro ماهانه',p:9.99,per:'',tag:''}];
   /* ---- پنجره‌ی خرید (قابل‌بستن) ---- */
   function closeModal(){const m=$('gl-modal');if(m)m.remove();L('gl_last',String(Date.now()))}
   function modal(){
@@ -2337,25 +2352,77 @@ async function akey() {
       $('gl-ad').onclick=async()=>{try{const r=await call('admin','',{'X-Key':$('gl-ak').value});if(r.admin){try{sessionStorage.setItem('gl_adm',$('gl-ak').value)}catch(e){}L('gl_isadm','1');location.reload()}else $('gl-am').textContent=r.error||'رمز اشتباه است'}catch(e){$('gl-am').textContent='سرور پاسخ نداد'}}};
   }
   function plans(msg,head){
-    let pick='y1';const c=modal();
-    c.innerHTML='<h2>'+(head||'اشتراک نداری')+'</h2><div class="sb">بدون اشتراک می‌توانی قیمت‌ها، راهنما، پیام و بقیه‌ی صفحات را آزادانه ببینی. اسکالپ، اسکنر و تحلیل‌ها نیاز به اشتراک دارند. پرداخت با تتر (USDT) و فعال‌سازی خودکار است.</div>'+
+    let pick='m1';const c=modal();
+    c.innerHTML='<h2>'+(head||'خرید و تمدید اشتراک')+'</h2><div class="sb">خرید نیاز به حساب نام‌دار دارد. مبلغ نهایی شامل ۰٫۰۰۰۱ تا ۰٫۰۹۹۹ تتر شناسه اعشاری است. بدون اشتراک می‌توانی قیمت‌ها، راهنما، پیام و بقیه‌ی صفحات را آزادانه ببینی. اسکالپ، اسکنر و تحلیل‌ها نیاز به اشتراک دارند. پرداخت با تتر (USDT) و فعال‌سازی خودکار است.</div>'+
       PL.map(p=>'<label class="pl'+(p.id===pick?' on':'')+'" data-id="'+p.id+'">'+(p.tag?'<span class="tg">'+p.tag+'</span>':'')+'<div class="t"><span>'+p.t+'</span><span>'+p.p+' تتر</span></div><small class="m">'+(p.per||'&nbsp;')+'</small></label>').join('')+
-      '<button class="btn" id="gl-go">ادامه</button><button class="btn ghost" id="gl-no">فعلاً نه، بعداً</button><p class="m" id="gl-pm" style="text-align:center;margin-top:8px">'+(msg||'')+'</p>'+foot();
+      '<button class="btn" id="gl-go">ادامه</button><button class="btn ghost" id="gb-hist">سوابق خرید و پیگیری</button><button class="btn ghost" id="gl-no">فعلاً نه، بعداً</button><p class="m" id="gl-pm" style="text-align:center;margin-top:8px">'+(msg||'')+'</p>'+foot();
     c.querySelectorAll('.pl').forEach(el=>el.onclick=()=>{pick=el.dataset.id;c.querySelectorAll('.pl').forEach(x=>x.classList.toggle('on',x===el))});
-    $('gl-go').onclick=()=>pay(pick);$('gl-no').onclick=closeModal;wireFoot();
+    $('gb-hist').onclick=historyPanel;$('gl-go').onclick=()=>pay(pick);$('gl-no').onclick=closeModal;wireFoot();
+  }
+  function billingCall(path,params={}){
+    return fetch(API+'/lic/'+path+'?'+new URLSearchParams({uid,dev:dv,...params}),{
+      method:'POST',cache:'no-store',signal:AbortSignal.timeout(22000),
+      headers:{'X-GB-Uid':uid,...(L('gbToken')?{Authorization:'Bearer '+L('gbToken')}:{})}
+    }).then(r=>r.json()).catch(()=>({error:'ارتباط برقرار نشد. دوباره واریز نکن.'}))
+  }
+  async function historyPanel(){
+    const c=modal();c.textContent='دریافت فاکتورها…'
+    const data=await billingCall('history')
+    if(data.error)return plans(esc(data.error))
+    c.innerHTML='<h2>سوابق خرید</h2><p>۳۰ فاکتور اخیر</p>'
+    for(const row of data.rows){
+      const b=document.createElement('button');b.className='btn ghost'
+      b.textContent=new Date(row.issued).toLocaleDateString('fa-IR')+' • '+row.amount+' USDT • '+(row.paid?'رسید':row.expires<=Date.now()?'منقضی':'در انتظار')
+      b.onclick=()=>invoice(row);c.append(b)
+    }
+    const back=document.createElement('button');back.className='btn';back.textContent='پلن‌ها';back.onclick=()=>plans();c.append(back)
   }
   async function pay(plan){
-    const c=modal();c.innerHTML='<div class="sb">در حال آماده‌سازی...</div>';
-    let info;try{info=await call('start','&plan='+plan)}catch(e){info={error:'ارتباط با سرور برقرار نشد'}}
-    if(info.error){plans(esc(info.error));return}
-    c.innerHTML='<h2>پرداخت '+info.price+' تتر</h2><div class="sb">شبکه‌ی <b>TRC20 (ترون)</b>. مبلغ زیر را <b>دقیقاً</b> بفرست؛ اعشارش مخصوص پرداخت توست و با آن اشتراکت خودکار فعال می‌شود.</div>'+
-      '<div class="m">مبلغ دقیق:</div><div class="big">'+info.amount+'</div><div style="text-align:center"><button class="lk" id="gl-ca">کپی مبلغ</button></div>'+
-      '<div class="m">آدرس کیف پول:</div><div class="row"><b>'+esc(info.wallet)+'</b><button id="gl-cw">کپی</button></div>'+
-      '<p class="m">⚠️ فقط USDT روی شبکه‌ی TRC20 بفرست. مبلغی که به کیف می‌رسد باید دقیقاً همین باشد؛ کارمزد برداشت صرافی را روی آن اضافه کن. بعد از ارسال، چند دقیقه برای تأیید شبکه صبر کن.</p>'+
-      '<button class="btn" id="gl-ck">✅ پرداخت کردم، بررسی کن</button><button class="btn ghost" id="gl-bk">تغییر پلن</button><p class="m" id="gl-msg" style="text-align:center;margin-top:8px"></p>'+foot();
-    $('gl-ca').onclick=()=>cp(String(info.amount),$('gl-ca'));$('gl-cw').onclick=()=>cp(info.wallet,$('gl-cw'));$('gl-bk').onclick=()=>plans();
-    $('gl-ck').onclick=async()=>{$('gl-msg').textContent='در حال بررسی بلاک‌چین...';try{const r=await call('check');if(r.state==='paid')location.reload();else $('gl-msg').textContent=r.error||'پرداختی با این مبلغ هنوز دیده نشد. بعد از تأیید شبکه (چند دقیقه) دوباره بزن.'}catch(e){$('gl-msg').textContent='ارتباط با سرور برقرار نشد'}};
-    wireFoot();
+    const c=modal();c.textContent='آماده‌سازی فاکتور…'
+    const info=await billingCall('start',{plan})
+    if(!c.isConnected)return
+    if(info.error||!info.id)return plans(esc(info.error||'خطای دریافت فاکتور'))
+    invoice(info)
+  }
+  function invoice(info){
+    const c=modal()
+    if(info.paid){
+      c.innerHTML='<h2>رسید پرداخت</h2><p style="overflow-wrap:anywhere"></p><button class="btn">دانلود رسید</button><button class="btn ghost">ورود به برنامه</button>'
+      c.querySelector('p').textContent=info.amount+' USDT • '+info.days+' روز • اعتبار تا '+new Date(info.until).toLocaleString('fa-IR')+' • پس از تمدید دوباره وارد حساب شو • TXID '+info.tx
+      c.querySelector('button').onclick=()=>{const a=document.createElement('a');a.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(info,null,2));a.download='GOLBIT-'+info.id+'.json';a.click()}
+      c.lastElementChild.onclick=()=>location.reload()
+      return
+    }
+    c.innerHTML='<h2>فاکتور '+Number(info.days)+' روزه</h2><p dir="ltr" style="font-size:12px;text-align:center">'+esc(info.id)+'</p><p id="gb-time"></p>'+
+      '<section id="gb-dest"><p>مبلغ نهایی با شناسه اعشاری</p><div dir="ltr" class="big">'+esc(info.amount)+' USDT</div><button class="lk" id="gl-ca">کپی مبلغ</button>'+
+      '<canvas id="gb-qr" style="display:block;margin:10px auto;max-width:100%"></canvas><p>کد QR فقط آدرس است. شبکه TRC20 و مبلغ دقیق را بررسی کن.</p>'+
+      '<div dir="ltr" style="overflow-wrap:anywhere;user-select:all">'+esc(info.wallet)+'</div><button class="lk" id="gl-cw">کپی آدرس</button>'+
+      '<p>مبلغ دریافتی پس از کسر کارمزد برداشت باید دقیقاً با فاکتور برابر باشد. فقط یک بار پرداخت کن.</p></section>'+
+      '<input id="gb-tx" dir="ltr" maxlength="64" placeholder="TXID (optional)"><button class="btn" id="gl-ck">بررسی پرداخت</button><p role="status" id="gl-msg"></p><button class="btn ghost" id="gl-bk">سوابق خرید</button>'
+    const button=$('gl-ck'),status=$('gl-msg')
+    $('gl-ca').onclick=()=>cp(String(info.amount),$('gl-ca'));$('gl-cw').onclick=()=>cp(info.wallet,$('gl-cw'))
+    $('gl-bk').onclick=historyPanel
+    try{window.gbQR($('gb-qr'),info.wallet)}catch{$('gb-qr').hidden=true}
+    async function check(){
+      if(button.disabled)return
+      button.disabled=true;status.textContent='در حال بررسی شبکه…'
+      const r=await billingCall('check',{invoice:info.id,txid:$('gb-tx').value.trim()})
+      if(!button.isConnected)return
+      button.disabled=false
+      if(r.paid===true&&r.id===info.id&&r.tx){invoice(r);$('gl-x').onclick=()=>location.reload();return}
+      status.textContent=r.error||'هنوز تأیید نشده. اگر پرداخت کردی مجدد واریز نکن.'
+    }
+    button.onclick=check
+    let next=Date.now()+45000
+    function tick(){
+      if(!button.isConnected)return
+      const left=Math.ceil((info.expires-Date.now())/1000)
+      $('gb-time').textContent=left>0?'زمان باقی‌مانده '+Math.floor(left/60)+' دقیقه و '+left%60+' ثانیه':'منقضی شده. پول نفرست. پرداخت قبلی را بررسی کن.'
+      $('gb-dest').hidden=left<=0
+      if(left>0&&Date.now()>next&&!document.hidden){next=Date.now()+45000;check()}
+      setTimeout(tick,1000)
+    }
+    tick()
   }
   function blocked(msg){const c=modal();c.innerHTML='<h2>دستگاه جدید</h2><div class="sb">'+esc(msg)+'</div><button class="btn ghost" id="gl-no">بستن</button>'+foot();$('gl-no').onclick=closeModal;wireFoot()}
   /* ---- حالت‌ها ---- */
@@ -2373,9 +2440,9 @@ async function akey() {
     setInterval(()=>{if(!$('gl-modal')&&Date.now()-(+L('gl_last')||0)>25*60000)plans()},60000);
   }
   function goPro(s){
-    window.GL_PRO=true;L('gl_until',String(s.until));boot();
-    chip(s.admin?'👑 مدیر':(s.state==='trial'?'⏳ آزمایشی: ':'✅ اشتراک: ')+fmt(s.until)+' مانده');
-    if(!s.admin)setInterval(async()=>{try{const x=await call('status');if(x.state==='paid'||x.state==='trial'){L('gl_until',String(x.until));chip((x.state==='trial'?'⏳ آزمایشی: ':'✅ اشتراک: ')+fmt(x.until)+' مانده')}else location.reload()}catch(e){}},300000);
+    window.GL_PRO=true;window.dispatchEvent(new Event('gb-ready'));L('gl_until',String(s.until));boot();
+    chip(s.admin?'👑 مدیر':(s.state==='trial'?'⏳ آزمایشی: ':'✅ اشتراک: ')+fmt(s.until)+' مانده',()=>plans());
+    if(!s.admin)setInterval(async()=>{try{const x=await call('status');if(x.state==='paid'||x.state==='trial'){L('gl_until',String(x.until));chip((x.state==='trial'?'⏳ آزمایشی: ':'✅ اشتراک: ')+fmt(x.until)+' مانده')}else location.reload()}catch(e){if(Date.now()>=Number(L('gl_until')))location.reload()}},300000);
   }
   (async()=>{
     chip('در حال بررسی اشتراک...');
@@ -2384,10 +2451,7 @@ async function akey() {
       if(s.state==='devices'){goFree();blocked(s.error);return}
       if(s.state==='paid'||s.state==='trial')goPro(s);else goFree();
     }catch(e){
-      const u=+L('gl_until')||0;
-      if(u>Date.now()||(u&&Date.now()-u<72*36e5))goPro({state:'paid',until:Math.max(u,Date.now()+36e5)});
-      else if(!u){window.GL_PRO=true;boot();chip('⚠️ سرور اشتراک پاسخ نمی‌دهد؛ فعلاً بدون قفل')}
-      else goFree('ارتباط با سرور برقرار نشد.');
+      goFree('ارتباط با سرور برقرار نشد. برای بررسی اشتراک صفحه را دوباره بارگذاری کن.')
     }
   })();
 })();
@@ -2451,17 +2515,28 @@ async function akey() {
   window.glUserLogin=function(){
     const old=document.getElementById('gl-modal');if(old)old.remove();
     const m=document.createElement('div');m.id='gl-modal';
-    m.innerHTML='<div class="bx"><button class="x" id="ul-x" aria-label="بستن">✕</button><h2>ورود کاربر</h2><div class="sb">نام کاربری و رمزی که مدیر به تو داده را وارد کن.</div><input id="ul-u" placeholder="نام کاربری" autocapitalize="off" autocomplete="username"><input id="ul-p" type="password" placeholder="رمز" autocomplete="current-password"><button class="btn" id="ul-go">ورود</button><p class="m" id="ul-m" style="text-align:center;margin-top:8px"></p></div>';
+    m.innerHTML='<div class="bx"><button class="x" id="ul-x" aria-label="بستن">✕</button><h2>ورود کاربر</h2><div class="sb">برای حساب جدید نام کاربری و رمز قوی انتخاب کن. اگر حسابت منقضی شده، ورود برای تمدید را بزن.</div><input id="ul-u" placeholder="نام کاربری" autocapitalize="off" autocomplete="username"><input id="ul-p" type="password" placeholder="رمز" autocomplete="current-password"><button class="btn" id="ul-go">ورود</button><button class="btn ghost" id="ul-reg">ثبت‌نام</button><button class="btn ghost" id="ul-renew">ورود برای تمدید</button><p class="m" id="ul-m" style="text-align:center;margin-top:8px"></p></div>';
     document.body.appendChild(m);
     const msg=document.getElementById('ul-m');
     document.getElementById('ul-x').onclick=()=>m.remove();
+    for(const [id,path] of [['ul-reg','signup'],['ul-renew','renew']]){
+      document.getElementById(id).onclick=async()=>{
+        const username=document.getElementById('ul-u').value.trim(),password=document.getElementById('ul-p').value
+        try{
+          const r=await jj('/v16/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})})
+          if(!r.ok){msg.textContent=r.error||'خطا';return}
+          if(path==='signup'){document.getElementById('ul-go').click();return}
+          localStorage.setItem('gbToken',r.token);localStorage.setItem('gl_uid',r.uid);localStorage.removeItem('gl_last');localStorage.removeItem('gl_isadm');location.reload()
+        }catch{msg.textContent='ارتباط با سرور برقرار نشد'}
+      }
+    }
     document.getElementById('ul-go').onclick=async()=>{
       const u=document.getElementById('ul-u').value.trim(),p=document.getElementById('ul-p').value;
       if(!u||!p){msg.textContent='هر دو را وارد کن';return}
       let dv=localStorage.getItem('gl_dev');if(!dv||dv.length<8){dv=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>'abcdefghijklmnopqrstuvwxyz0123456789'[b%36]).join('');localStorage.setItem('gl_dev',dv)}
       msg.textContent='در حال ورود...';
       try{const r=await jj('/lic/login?uid='+encodeURIComponent(uid()||'x'.repeat(12))+'&dev='+dv,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user:u,pass:p})});
-        if(r.ok&&r.uid){localStorage.setItem('gl_uid',r.uid);localStorage.removeItem('gl_isadm');location.reload()}else msg.textContent=r.error||'ورود ناموفق بود'}
+        if(r.ok&&r.uid){localStorage.setItem('gbToken',r.token||'');localStorage.setItem('gl_uid',r.uid);localStorage.removeItem('gl_isadm');location.reload()}else msg.textContent=r.error||'ورود ناموفق بود'}
       catch(e){msg.textContent='ارتباط با سرور برقرار نشد'}
     };
   };
@@ -2737,7 +2812,7 @@ async function akey() {
 })();
 </script>
   <script>
-/* ===== v14.5: اتصال مرورگر به مغز D1 + ارسال زنده WebSocket اسکالپ برای یادگیری ===== */
+/* ===== v16.0: اتصال مرورگر به مغز D1 + ارسال زنده WebSocket اسکالپ برای یادگیری ===== */
 (function(){
   const L=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
   const API=()=>((typeof GL_API!=='undefined'&&GL_API)||L('proxy')||'').trim().replace(/\/+$/,'');
@@ -2959,7 +3034,7 @@ async function akey() {
   }
 })();
 </script>
-  <script type="module" src="golibit-bridge.js?v=14"></script>
+  <script type="module" src="golibit-bridge.js?v=160"></script>
   <script>
 (function(){
   // ۱. ساخت کادر جمله وضعیت بازار بالای صفحه
@@ -3077,6 +3152,6 @@ html body{padding-bottom:118px!important}
 })();
 </script>
    <script src="golbit-i18n.js?v=3"></script>
-</body>
+<script src="lab.js?v=160"></script><script src="desk16.js?v=160"></script></body>
 
 </html>

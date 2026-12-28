@@ -714,9 +714,9 @@ export function evaluateMarket(input, customWeights = null, customCfg = null, ca
 
   // گیت عمق بازار و اسپرد (در صورت وجود دفتر سفارش)
   if (orderbook && orderbook.bids && orderbook.asks && orderbook.bids.length && orderbook.asks.length) {
-    const bid = orderbook.bids[0][0], ask = orderbook.asks[0][0], mid = (bid + ask) / 2;
+    const bid = Number(orderbook.bids[0][0]), ask = Number(orderbook.asks[0][0]), mid = (bid + ask) / 2;
     const spreadBps = ((ask - bid) / mid) * 1e4;
-    addGate('اسپرد و نقدشوندگی بازار', spreadBps <= cfg.maxSpreadBps, `${spreadBps.toFixed(2)} bps`);
+    addGate('اسپرد و نقدشوندگی بازار', bid > 0 && ask >= bid && spreadBps <= cfg.maxSpreadBps, `${spreadBps.toFixed(2)} bps`);
   }
 
   // گیت‌های ریسک پرتفوی (زیان روزانه، ضرر پیاپی، کنترل همبستگی)

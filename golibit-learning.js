@@ -2,7 +2,7 @@
 // GoliBit Self-Learning & Walk-Forward Evaluation Engine (v13)
 // کنترل Overfitting | Shrinkage | Rollback نسخه‌ها | کالیبراسیون ویلسون | Walk-Forward
 // ============================================================
-import { LAYERS, DEFAULT_REGIME_WEIGHTS, TF_MS, evaluateMarket } from './golibit-engine.js';
+import { LAYERS, DEFAULT_REGIME_WEIGHTS, TF_MS, evaluateMarket } from './golibit-engine.js?v=160';
 
 export const LEARN_CFG = {
   minSamplesPerRegime: 40,      // حداقل ۴۰ معامله بسته‌شده در هر رژیم قبل از تغییر وزن
@@ -167,7 +167,9 @@ export function proposeWeightUpdate(currentWeights, closedSignals) {
     const evalOOS = (wMap) => {
       const ranked = [...oosSet].sort((a, b) => scoreWith(wMap, b) - scoreWith(wMap, a));
       const topHalf = ranked.slice(0, Math.max(5, Math.floor(ranked.length * 0.5)));
-      return computeMetrics(topHalf);
+      // رتبه تعیین‌کننده انتخاب است، افت سرمایه به ترتیب زمانی محاسبه می‌شود.
+      const selected = new Set(topHalf);
+      return computeMetrics(oosSet.filter(item => selected.has(item)));
     };
 
     const oldOOS = evalOOS(baseW);
@@ -212,7 +214,11 @@ export function runWalkForwardBacktest({
   testWindowBars = 150,
 }) {
   const bars = allTimeframes[primaryTf] || [];
-  if (bars.length < trainWindowBars + testWindowBars + 80) {
+  const warmup = 200;
+  if (![trainWindowBars, testWindowBars].every(n => Number.isSafeInteger(n) && n >= 2)) {
+    return { error: 'هر پنجره باید حداقل دو کندل داشته باشد' };
+  }
+  if (bars.length < trainWindowBars + testWindowBars + warmup) {
     return { error: 'داده تاریخی برای Walk-Forward کافی نیست' };
   }
 
@@ -232,14 +238,14 @@ export function runWalkForwardBacktest({
   const oosTrades = [];
   const foldSummaries = [];
 
-  for (let start = 200; start + trainWindowBars + testWindowBars <= bars.length; start += testWindowBars) {
+  for (let start = warmup; start + trainWindowBars + testWindowBars <= bars.length; start += testWindowBars) {
     const trainEnd = start + trainWindowBars;
-    const testEnd = Math.min(bars.length - 2, trainEnd + testWindowBars);
+    const testEnd = trainEnd + testWindowBars;
 
     const simulateSlice = (fromIdx, toIdx, wMap) => {
       const trades = [];
       let i = fromIdx;
-      while (i < toIdx) {
+      while (i + 1 < toIdx) {
         const nowTs = bars[i].t + tfDur;
         const tfSnap = {};
         for (const [tf, arr] of Object.entries(allTimeframes)) {
@@ -257,14 +263,16 @@ export function runWalkForwardBacktest({
         const entryBar = bars[i + 1];
         const dir = res.signal === 'LONG' ? 1 : -1;
         const entry = entryBar.o;
-        const risk = Math.abs(entry - res.stopLoss);
+        // اگر گپ قیمت از حد ضرر یا هدف گذشته باشد ورود معتبر نیست.
+        if (!(dir * (res.tp1 - entry) > 0)) { i++; continue; }
+        const risk = dir * (entry - res.stopLoss);
         if (!(risk > 0)) { i++; continue; }
 
-        const cost = entry * (((config.feeRoundTripPct || 0.12) + (config.slippagePct || 0.05)) / 100);
+        const cost = entry * (((config.feeRoundTripPct ?? 0.12) + (config.slippagePct ?? 0.05)) / 100);
         let exitPrice = null, status = 'EXPIRED', j = i + 1, mfe = 0, mae = 0;
-        const maxBarsHold = 32;
+        const maxBarsHold = config.firstTarget16 ? 16 : 32;
 
-        for (; j < Math.min(bars.length, i + 1 + maxBarsHold); j++) {
+        for (; j < Math.min(toIdx, i + 1 + maxBarsHold); j++) {
           const b = bars[j];
           const fav = dir > 0 ? (b.h - entry) / risk : (entry - b.l) / risk;
           const adv = dir > 0 ? (entry - b.l) / risk : (b.h - entry) / risk;
@@ -275,10 +283,13 @@ export function runWalkForwardBacktest({
           const hitTP2 = dir > 0 ? b.h >= res.tp2 : b.l <= res.tp2;
           // در صورت ابهام در یک کندل، محافظه‌کارانه SL لحاظ می‌شود
           if (hitSL) { exitPrice = res.stopLoss; status = 'SL'; break; }
-          if (hitTP2) { exitPrice = res.tp2; status = 'TP2'; break; }
+          if (!config.firstTarget16 && hitTP2) { exitPrice = res.tp2; status = 'TP2'; break; }
           if (hitTP1) { exitPrice = res.tp1; status = 'TP1'; break; }
         }
-        if (exitPrice == null) { j = Math.min(j, bars.length - 1); exitPrice = bars[j].c; }
+        if (exitPrice == null) { // بستن در آخرین کندل بررسی‌شده، بدون خواندن پنجره بعدی
+          j--;
+          if (j === toIdx - 1 && j - i < maxBarsHold) status = 'WINDOW_END';
+          exitPrice = bars[j].c; }
 
         const realized_r = (dir * (exitPrice - entry) - cost) / (risk + cost);
         trades.push({

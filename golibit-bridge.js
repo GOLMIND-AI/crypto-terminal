@@ -1,8 +1,8 @@
 // ============================================================
-// GoliBit v14.5 Frontend Bridge — موتور خودکار کوانت (HUD دیجیتال) + مانیتور زنده یادگیری دوگانه
+// GoliBit v16.0 Frontend Bridge — موتور خودکار کوانت (HUD دیجیتال) + مانیتور زنده یادگیری دوگانه
 // ============================================================
-import { DEFAULT_REGIME_WEIGHTS, DEFAULT_CONFIG, evaluateMarket } from './golibit-engine.js';
-import { runWalkForwardBacktest } from './golibit-learning.js';
+import { DEFAULT_REGIME_WEIGHTS, DEFAULT_CONFIG, evaluateMarket } from './golibit-engine.js?v=160';
+import { runWalkForwardBacktest } from './golibit-learning.js?v=160';
 
 const LBANK_CFG = {
   ...DEFAULT_CONFIG,
@@ -56,7 +56,7 @@ const $ = (id) => document.getElementById(id);
 const fa = (n, d = 0) => (n == null || !Number.isFinite(Number(n)) ? '—' : Number(n).toLocaleString('fa-IR', { maximumFractionDigits: d }));
 const usd = (n) => (n == null || !Number.isFinite(Number(n)) ? '—' : '$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: Number(n) >= 1 ? 2 : 5 }));
 const fmtTime = (t) => (!t ? '—' : new Date(t).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran', hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
-const apiBase = () => ((typeof window.GL_API === 'string' && window.GL_API) || 'https://golbit-api.golijoon68.workers.dev').trim().replace(/\/+$/, '');
+const apiBase = () => ((typeof GL_API === 'string' && GL_API) || window.GL_API || 'https://api.sgzco.ir').trim().replace(/\/+$/, '');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const BN = ['https://api.binance.com', 'https://data-api.binance.vision'];
@@ -270,6 +270,7 @@ function showQuantToast(sym, res) {
   const key = `${sym}_${res.signal}_${qTf}`;
   if (qAlerted[key] && Date.now() - qAlerted[key] < 1800000) return;
   qAlerted[key] = Date.now();
+  window.dispatchEvent(new CustomEvent('gb-quant',{detail:{sym,tf:qTf,model:activeModelVer,ts:Date.now(),entry:res.entry,sl:res.stopLoss,tp:res.tp1,ttl:res.ttlMinutes,dir:res.signal}}));
   const el = document.createElement('div');
   el.className = 'toast ' + (res.signal === 'LONG' ? 'long' : 'short');
   el.innerHTML = `
@@ -294,7 +295,7 @@ function mountQuantCard() {
   card.id = 'quantCard';
   card.innerHTML = `
     <div class="ph">
-      <h3><span class="pulse"></span>موتور خودکار کوانت v14.5 · HUD</h3>
+      <h3><span class="pulse"></span>موتور خودکار کوانت v16.0 · HUD</h3>
       <span id="qBadge" class="badge neutral">رادار آماده</span>
     </div>
     <div class="qhud">
@@ -476,7 +477,7 @@ function renderQuantHud() {
 }
 
 async function runAutoQuantSweep(force = false) {
-  if (qScanning) return;
+  if (!window.GL_PRO || qScanning) return;
   if (!force && document.hidden) return;
   qScanning = true;
 
@@ -655,7 +656,7 @@ async function loadEngineDashboard() {
     if (!d || d.error) throw new Error(d?.error || 'خطای سرور');
     const hs = d.health?.status || 'WARMING_UP';
     badge.className = 'badge ' + (hs === 'HEALTHY' ? 'long' : hs === 'DEGRADED' ? 'short' : 'neutral');
-    badge.textContent = `مدل v${d.model?.version_id || 1} (${d.version || 'v14.5'}) · ${pingMs}ms`;
+    badge.textContent = `مدل v${d.model?.version_id || 1} (${d.version || 'v16.0'}) · ${pingMs}ms`;
     const targets = d.v14?.targets || { scan: 110, scalp: 75 };
     const scanSt = summarizeSamples(d.v14?.samples, 'scan', targets.scan);
     const scalpSt = summarizeSamples(d.v14?.samples, 'scalp', targets.scalp);
@@ -734,15 +735,15 @@ async function runLiveWalkForward() {
       primaryTf: '15m',
       allTimeframes: { '15m': m15, '1h': h1, '4h': h4, '1d': d1 },
       btcBars: btc15,
-      config: LBANK_CFG,
-      initialWeights: activeWeights,
+      config: {...LBANK_CFG,firstTarget16:true},
+      initialWeights: DEFAULT_REGIME_WEIGHTS,
       trainWindowBars: 280,
       testWindowBars: 140,
     });
     if (res.error) { out.innerHTML = `<div class="chk w">⚠ ${res.error}</div>`; return; }
     const o = res.overallOOS;
     let html = `
-      <div class="note"><b>نتیجه تست خارج از نمونه (Walk-Forward OOS) روی ${sym} با کارمزد LBank:</b></div>
+      <div class="note">خروج با هدف اول، حداکثر ۱۶ کندل. دقت اجرا بر پایه کندل ۱۵ دقیقه‌ای است.</div><div class="note"><b>نتیجه تست خارج از نمونه (Walk-Forward OOS) روی ${sym} با وزن اولیه پیش‌فرض و کارمزد LBank:</b></div>
       <div class="kv"><span>تعداد معاملات OOS (برد / باخت)</span><b>${fa(o.n)} (${fa(o.wins)} / ${fa(o.losses)})</b></div>
       <div class="kv"><span>Win Rate | Profit Factor</span><b>${fa(o.winRate, 1)}٪ | ${fa(o.profitFactor, 2)}</b></div>
       <div class="kv"><span>Net R | Expectancy</span><b class="${o.netR >= 0 ? 'up' : 'down'}">${(o.netR >= 0 ? '+' : '') + fa(o.netR, 2)} R | ${fa(o.expectancyR, 3)} R</b></div>
@@ -752,6 +753,8 @@ async function runLiveWalkForward() {
     if (regs.length) {
       html += '<div class="note">تفکیک رژیم در Out-of-Sample: ' + regs.map(([r, m]) => `${REGIME_FA[r] || r}: ${fa(m.n)} معامله (${fa(m.netR, 1)}R)`).join(' | ') + '</div>';
     }
+    const truncated = res.trades.filter(t => t.status === 'WINDOW_END').length;
+    html += `<div class="note">پنجره‌ها: ${fa(res.foldSummaries.length)} | خروج اجباری در انتهای پنجره: ${fa(truncated)}</div>`;
     out.innerHTML = html;
   } catch (e) {
     out.innerHTML = `<div class="chk w">⚠ خطا در Walk-Forward: ${e.message || e}</div>`;
@@ -1044,7 +1047,7 @@ function initDashAccordion() {
   }
 
   function wrapCard(card) {
-    if (!card || card.id === 'dashAccBar' || card.tagName === 'DETAILS') return;
+    if (!card || ['gb16','gblab'].includes(card.id) || card.id === 'dashAccBar' || card.tagName === 'DETAILS') return;
     if (!card.children.length) return;
     if (card.children.length === 1 && card.firstElementChild?.tagName === 'DETAILS') return;
     if (card.querySelector(':scope > .dash-bd')) return;
@@ -1211,6 +1214,7 @@ function initPersistentDetails() {
   mo.observe(document.body, { childList: true, subtree: true });
 }
 
+window.addEventListener('gb-ready',()=>{syncCloudModel();if($('quantCard'))runAutoQuantSweep(true)});
 window.addEventListener('DOMContentLoaded', () => {
   initPersistentDetails();
   mountQuantCard();
