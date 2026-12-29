@@ -12,8 +12,9 @@ let lang = (urlLang === 'en' || urlLang === 'fa') ? urlLang : (localStorage.getI
   const toEnDigits = s => String(s).replace(/[۰-۹٪٫،]/g, c => FA_DIGITS[c] || c);
 
   /* ۱. ترجمهٔ کامل صفحات راهنما (Guide) و درباره ما (About) */
+  const release = document.querySelector('meta[name="gl-version"]').content;
   const GUIDE_EN = `
-    <h2>📖 User Guide (v14.5)</h2>
+    <h2>📖 User Guide (v${release})</h2>
     <p>This tool is for <b>analytical and educational purposes only</b> and is not financial advice. No signal guarantees profit. Always use a Stop Loss (SL) and manage your risk strictly.</p>
     <h3>1. Quick Start</h3>
     <ul>
@@ -30,12 +31,12 @@ let lang = (urlLang === 'en' || urlLang === 'fa') ? urlLang : (localStorage.getI
     </ul>
     <h3>3. Core Engines & Golden Setup</h3>
     <ul>
-      <li><b>🧠 Auto Quant Engine v14.5 (HUD):</b> Scans selected coins across 15m/1h using 8 layers (Market Structure, SMC/ICT, Price Action, Momentum, VWAP, Derivatives, MTF Alignment, BTC Correlation) with real exchange fee deduction.</li>
+      <li><b>🧠 Auto Quant Engine v${release} (HUD):</b> Scans selected coins across 15m/1h using 8 layers (Market Structure, SMC/ICT, Price Action, Momentum, VWAP, Derivatives, MTF Alignment, BTC Correlation) with real exchange fee deduction.</li>
       <li><b>⚡ Scalp (10–20m):</b> Short-term trades based on live order flow, order book imbalance, and 5m structure.</li>
       <li><b>🎯 Opportunity Scanner:</b> Multi-hour setups based on 1h/4h trends and independent confirmations.</li>
       <li><b>🏆 Golden Setup:</b> Triggered when both Trend Scanner and Scalp Engine align simultaneously on the same coin. Rare and not guaranteed.</li>
     </ul>
-    <h3>4. Smart Safety Shields (v14.5)</h3>
+    <h3>4. Smart Safety Shields</h3>
     <ul>
       <li><b>🔒 US Market Open Lock (±5m):</b> Blocks new signals 5 minutes before/after NYSE open (09:25–09:35 NY time) to avoid whipsaw volatility.</li>
       <li><b>⚖ Crowd / L/S Ratio Filter:</b> Penalizes or blocks overcrowded Long/Short setups to avoid liquidity sweeps.</li>
@@ -66,7 +67,7 @@ let lang = (urlLang === 'en' || urlLang === 'fa') ? urlLang : (localStorage.getI
     <h3>What is the Heart of GOLBIT?</h3>
     <p>GOLBIT is not a magic signal generator; it is a <b>multi-layer smart filter</b>. Three independent engines continuously scan your watchlist and stay silent most of the time—only firing when multiple independent confirmations align with a clean R:R setup.</p>
     <ul>
-      <li><b>Auto Quant Engine v14.5 (HUD):</b> 8-layer automated market analysis with live gate monitoring.</li>
+      <li><b>Auto Quant Engine v${release} (HUD):</b> 8-layer automated market analysis with live gate monitoring.</li>
       <li><b>Opportunity Scanner:</b> Multi-hour trend setups with structure, volume, taker delta, funding, and USDT.D checks.</li>
       <li><b>Scalp Engine (10–20m):</b> Real-time order flow, order book depth, and 5m structure with spread/slippage gates.</li>
       <li><b>Self-Learning & Transparency:</b> Tracks real outcomes 24/7, displays losses transparently, and validates updates via Walk-Forward testing.</li>
@@ -77,7 +78,7 @@ let lang = (urlLang === 'en' || urlLang === 'fa') ? urlLang : (localStorage.getI
       <li>We never ask for your name, phone number, or email—only an anonymous device ID is used.</li>
       <li>Each subscription supports up to 2 devices.</li>
     </ul>
-    <p style="text-align:center;margin-top:16px"><b>GOLBIT v14.5 | See the Market. Catch the Signal.</b></p>
+    <p style="text-align:center;margin-top:16px"><b>GOLBIT v${release} | See the Market. Catch the Signal.</b></p>
   `;
 
   /* ۲. دیکشنری دقیق (تب‌ها، پنل، تحلیل، موتور کوانت، اشتراک) */
