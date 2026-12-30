@@ -16,7 +16,7 @@
  #gb16 .amount16{color:#45ccb1;font-size:19px;font-weight:bold;direction:ltr;text-align:right}
  #gb16 p{font-size:13px}#gb16 .err16{color:#faab64;overflow-wrap:anywhere}
  </style>
- <div class="bar16"><strong dir="ltr">GOLBIT / 16</strong><select aria-label="دوره گزارش"><option value="7">۷ روز</option><option value="30" selected>۳۰ روز</option><option value="90">۹۰ روز</option><option value="365">۳۶۵ روز</option></select><button id="reload16">به‌روزرسانی</button></div>
+ <div class="bar16"><strong dir="ltr">GOLBIT / 16.2</strong><select aria-label="دوره گزارش"><option value="7">۷ روز</option><option value="30" selected>۳۰ روز</option><option value="90">۹۰ روز</option><option value="365">۳۶۵ روز</option></select><button id="reload16">به‌روزرسانی</button></div>
  <nav class="bar16"></nav><div role="status" class="err16"></div><div class="view16"></div>`
  host.prepend(desk)
  const nav=desk.querySelector('nav'),msg=desk.querySelector('[role=status]'),view=desk.querySelector('.view16'),period=desk.querySelector('select')
@@ -36,7 +36,7 @@
  async function api(path,data){
   const headers={'X-GB-Uid':get('gl_uid')}
   if(get('gbToken'))headers.Authorization='Bearer '+get('gbToken')
-  if(adminKey()&&path==='admin')headers['X-Key']=adminKey()
+  if(adminKey()&&['arena','admin'].includes(path)&&GL_API==='https://api.sgzco.ir')headers['X-Key']=adminKey()
   if(data)headers['Content-Type']='application/json'
   const res=await fetch(GL_API+'/v16/'+path+'?days='+period.value,{headers,method:data?'POST':'GET',body:data?JSON.stringify(data):undefined,cache:'no-store',signal:AbortSignal.timeout(20000)})
   const r=await res.json();if(!res.ok)throw Error(r.error||'خطای دریافت');return r
@@ -84,6 +84,21 @@
   }
  }
  function admin(r){
+  btn('آزمایشگاه ۱۶.۲ • مقایسه هفت روز اخیر',async()=>{
+   const id=renderId,x=await api('arena')
+   if(id!==renderId)return
+   view.replaceChildren()
+   node('h4','مقایسهٔ شبیه‌سازی پیش از محدودیت ارسال')
+   node('p','زمان آخرین بررسی '+date(x.last)+' • خطا '+x.errors+' • هر مشاهده ممکن است با مشاهده قبلی هم‌پوشانی داشته باشد. بازده به واحد ریسک است.')
+   table(['موتور','بررسی','ثبت','کامل','بدون طرح','ناقص'],x.coverage.map(c=>[c.mode,c.observed,c.recorded,c.complete,c.noPlan,c.gaps]))
+   table(['گروه','روش','تعداد','برد ٪','میانگین R','افت R','موارد مشترک','قبلی','جدید'],x.comparison.map(z=>[z.key,z.name,z.n,z.winPct,z.ev,z.dd,z.paired,z.pairedBase,z.pairedNew]))
+   node('h4','اعتبارسنجی بدون هم‌پوشانی در هر گروه')
+   table(['گروه','روز','تعداد قبلی','تعداد جدید','R قبلی','R جدید','نتیجه'],x.forward.map(z=>[z.key,z.days,z.base.n,z.candidate.n,z.base.ev,z.candidate.ev,z.decision]))
+   table(['نوع هشدار اسکالپ','تعداد'],x.delivery.map(z=>[z.decision,z.n]))
+   table(['موتور','علت رد','تعداد'],x.reasons.map(z=>[z.mode,z.reason,z.n]))
+   btn('ذخیره گزارش',()=>download('golbit162',x))
+   btn('بازگشت',load)
+  })
   node('p','۳۰ روز • صاحبان فاکتور '+r.conversion.buyers+' • خریدار '+r.conversion.paid+' • پایان آخرین اعتبار فاکتور '+r.churn.expired)
   table(['پلن','خرید','دریافت ناخالص USDT'],r.plans.map(x=>[x.plan,x.n,x.gross]))
   node('h4','پیگیری مشتریان')

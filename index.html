@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://s3.tradingview.com https://*.tradingview.com; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; connect-src 'self' https: wss:; frame-src https:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="gl-version" content="16.0.0">
+<meta name="gl-version" content="16.2.0">
 <script>try{if(top!==self)top.location=self.location}catch(e){document.documentElement.style.display="none"}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>GOLBIT</title>
@@ -945,10 +945,29 @@ function logSig(sym,dir,entry,tp,sl,src,ttl,score,ctx,tp2,costPct){
   if(A.some(e=>e.status==='open'&&e.sym===sym))return;
   const last=[...A].reverse().find(e=>e.sym===sym);
   if(last&&last.side===dir&&Date.now()-(last.closeT||last.t)<15*60000)return;
-  const e={id:Date.now(),t:Date.now(),sym,side:dir,entry,tp,tp2,costPct,sl,src:src||'cons',ttl:ttl||0,score:Number.isFinite(score)?score:null,status:'open',ctx:ctx||null};
+  const e={id:Date.now(),t:Date.now(),sym,v162:true,side:dir,entry,tp,tp2,costPct,sl,src:src||'cons',ttl:ttl||0,score:Number.isFinite(score)?score:null,status:'open',ctx:ctx||null};
   JR.push(e);saveJ();renderJournal();
+  if(src==='scalp')void sync162();
   if(src!=='scan')notifyTG('⚡ 🕒 '+new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Tehran'})+' | '+nm(sym)+' '+(dir>0?'LONG':'SHORT')+' ('+(src==='scalp'?'اسکالپ':'اجماع')+') | ورود '+usd(entry)+' | SL '+usd(sl)+' | TP '+usd(tp)+(e.score?' | قدرت '+e.score:''),src==='scalp'?{sym,side:dir}:undefined);
 }
+let syncing162=false
+async function sync162(){
+ if(syncing162||document.hidden||localStorage.getItem('gl_isadm')!=='1'||GL_API!=='https://api.sgzco.ir')return
+ const k=sessionStorage.getItem('gl_adm')||(localStorage.getItem('gl_adm_auto')==='1'?localStorage.getItem('gl_adm_keep'):'')
+ const tok=localStorage.getItem('gbToken')
+ if(!k&&!tok)return
+ syncing162=true
+ try{
+  for(const e of JR.filter(e=>e.src==='scalp'&&e.v162&&!e.synced162&&e.t>Date.now()-3*864e5).slice(-5)){
+   const headers={'Content-Type':'application/json'}
+   if(k)headers['X-Key']=k
+   if(tok)headers.Authorization='Bearer '+tok
+   const res=await fetch(GL_API+'/v16/journal162',{method:'POST',headers,redirect:'error',signal:AbortSignal.timeout(8000),body:JSON.stringify({sym:e.sym,t:e.t,dir:e.side,entry:e.entry,sl:e.sl,tp1:e.tp,tp2:e.tp2,score:e.score,cost:e.costPct??0.12})})
+   if(res.ok&&(await res.json()).ok){e.synced162=true;saveJ()}
+  }
+ }catch{}finally{syncing162=false}
+}
+setInterval(sync162,60000)
 function maybeLog(dir,entry,tp,sl){logSig(symbol,dir,entry,tp,sl,'cons')}function maybeLog(){}
 const replayScalp16=(()=>{
  function validCandle(bar) {
@@ -1443,7 +1462,7 @@ async function loadScalpData(){const sym=symbol;try{
   try{const o=await J(`https://fapi.binance.com/fapi/v1/openInterest?symbol=${sym}`);if(sym===symbol&&+o.openInterest>0){const nw=Date.now();FL.oi.push({t:nw,v:+o.openInterest});FL.oi=FL.oi.filter(x=>nw-x.t<12*60000)}}catch(e){}
 }catch(e){}}
 const clamp=x=>Math.max(-1,Math.min(1,Number.isFinite(x)?x:0));
-const SCALP_MIN=50;
+const SCALP_MIN=58;
 const SCTX={sym:null};
 const CFGX={cost:(parseFloat(ls.get('scalpCost'))||.12)};
 const SC_HOLD={};
@@ -2930,7 +2949,7 @@ async function akey() {
 (function(){
   const L=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
   const API=()=>((typeof GL_API!=='undefined'&&GL_API)||L('proxy')||'').trim().replace(/\/+$/,'');
-  window.GL_BRAIN={version:1,scalpWeights:null,scalpMinScore:50,minConfidence:68,fed:0};
+  window.GL_BRAIN={version:1,scalpWeights:null,scalpMinScore:58,minConfidence:75,fed:0};
   const HARD=/اسپرد|لغزش|نوسان ۵دقیقه‌ای|جهش|تازگی|قفل/;
   const sentMap={};
 
@@ -2950,10 +2969,10 @@ async function akey() {
       window.GL_BRAIN.version=r.version_id;
       if(r.scalpWeights) window.GL_BRAIN.scalpWeights=r.scalpWeights;
       if(r.thresholds){
-        if(Number.isFinite(+r.thresholds.scalpMinScore)) window.GL_BRAIN.scalpMinScore=+r.thresholds.scalpMinScore;
+        if(Number.isFinite(+r.thresholds.scalpPublishScore)) window.GL_BRAIN.scalpMinScore=Math.max(46,Math.min(62,+r.thresholds.scalpPublishScore));
         if(Number.isFinite(+r.thresholds.minConfidence)){
           window.GL_BRAIN.minConfidence=+r.thresholds.minConfidence;
-          if(typeof SC!=='undefined') SC.min=75;
+          if(typeof SC!=='undefined') SC.min=Math.max(60,Math.min(82,+r.thresholds.minConfidence));
         }
       }
       drawBrainChip();
@@ -2990,7 +3009,7 @@ async function akey() {
         headers:{'Content-Type':'application/json','X-Key':k},
         body:JSON.stringify({
           sym, dir:R.dir, regime:R.regName||'MIXED', score:R.score,
-          shadow:R.ok?0:1, reason:R.ok?'ws_live':'ws_shadow',
+          shadow:1, reason:R.ok?'ws_candidate':'ws_shadow',
           entry:R.setup.entry, sl:R.setup.sl, tp1:R.setup.tp1, tp2:R.setup.tp2,
           cost:R.costPct||0.17, layers
         })
@@ -3266,6 +3285,6 @@ html body{padding-bottom:118px!important}
 })();
 </script>
    <script src="golbit-i18n.js?v=1601"></script>
-<script src="lab.js?v=160"></script><script src="desk16.js?v=160"></script></body>
+<script src="lab.js?v=160"></script><script src="desk16.js?v=162"></script></body>
 
 </html>
