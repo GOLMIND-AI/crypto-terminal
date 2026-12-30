@@ -16,7 +16,7 @@
  #gb16 .amount16{color:#45ccb1;font-size:19px;font-weight:bold;direction:ltr;text-align:right}
  #gb16 p{font-size:13px}#gb16 .err16{color:#faab64;overflow-wrap:anywhere}
  </style>
- <div class="bar16"><strong dir="ltr">GOLBIT / 16.2</strong><select aria-label="دوره گزارش"><option value="7">۷ روز</option><option value="30" selected>۳۰ روز</option><option value="90">۹۰ روز</option><option value="365">۳۶۵ روز</option></select><button id="reload16">به‌روزرسانی</button></div>
+ <div class="bar16"><strong dir="ltr">GOLBIT / 16.3</strong><select aria-label="دوره گزارش"><option value="7">۷ روز</option><option value="30" selected>۳۰ روز</option><option value="90">۹۰ روز</option><option value="365">۳۶۵ روز</option></select><button id="reload16">به‌روزرسانی</button></div>
  <nav class="bar16"></nav><div role="status" class="err16"></div><div class="view16"></div>`
  host.prepend(desk)
  const nav=desk.querySelector('nav'),msg=desk.querySelector('[role=status]'),view=desk.querySelector('.view16'),period=desk.querySelector('select')
@@ -36,7 +36,7 @@
  async function api(path,data){
   const headers={'X-GB-Uid':get('gl_uid')}
   if(get('gbToken'))headers.Authorization='Bearer '+get('gbToken')
-  if(adminKey()&&['arena','admin'].includes(path)&&GL_API==='https://api.sgzco.ir')headers['X-Key']=adminKey()
+  if(adminKey()&&['arena','admin','watch'].includes(path)&&GL_API==='https://api.sgzco.ir')headers['X-Key']=adminKey()
   if(data)headers['Content-Type']='application/json'
   const res=await fetch(GL_API+'/v16/'+path+'?days='+period.value,{headers,method:data?'POST':'GET',body:data?JSON.stringify(data):undefined,cache:'no-store',signal:AbortSignal.timeout(20000)})
   const r=await res.json();if(!res.ok)throw Error(r.error||'خطای دریافت');return r
@@ -83,7 +83,28 @@
    btn('لغو کلید',async()=>{await api('key',{revoke:true});field.value=''})
   }
  }
+ function watchPanel(r){
+  const reasons={quality:'امتیاز',room_after_cost:'فضای خالص',risk_distance:'فاصلهٔ توقف',await_trigger:'منتظر تأیید',pullback:'برگشت و تأیید',breakout:'شکست سطح',continuation:'ادامه روند',deadline:'پایان مهلت',stop:'ابطال قیمت',changed:'تغییر مدل یا جهت یا بازار',weak:'افت قدرت',stale:'وقفهٔ داده'}
+  node('h4','لیست انتظار هوشمند • فقط آزمایشگاه')
+  node('p','آخرین بررسی '+date(r.last)+' • تأخیر در تسویه '+r.pending+' • وقفه '+r.gaps+' • خطا '+r.errors)
+  node('p','تأیید این فهرست یک ورود مجازی است. برای دیدن آخرین وضعیت، به‌روزرسانی را بزن.')
+  const group=(st,title)=>{
+   const a=r.active.filter(x=>x.state===st)
+   node('h4',title+' ('+a.length+')')
+   table(['نماد','موتور','جهت','رژیم','امتیاز وزنی','رویداد','قیمت','سطح مرجع','پایان'],a.map(x=>[x.sym,x.mode,x.dir===1?'LONG':'SHORT',x.regime,x.quality,reasons[x.reason]||x.reason,x.price,x.level??x.plan?.a,date(x.until)]))
+  }
+  group('waiting','زیر نظر');group('confirmed','تأییدهای اخیر در افق ارزیابی')
+  node('h4','مقایسهٔ هفت روز اخیر • بازده خالص به واحد ریسک')
+  node('p','history داده‌های قبل از نصب و forward مشاهدات جدید است. fixed همان ورود ۱۶.۳ با خروج ثابت است. combined ترکیب مجازی روش قبلی و فهرست با اولویت روش قبلی در زمان برابر است. تصمیم مربوط به این ترکیب است.')
+  table(['گروه','روش','تعداد','برد ٪','میانگین','خالص','افت','تصمیم'],r.comparison.flatMap(g=>['v162','fixed','v163','combined'].map(k=>[g.key,k,g[k].n,g[k].winPct,g[k].ev,g[k].net,g[k].dd,g.decision])))
+  node('h4','ورودهای اضافه • ارزیابی زمانی')
+  node('p','در هر گروه، ۲۰ نتیجهٔ قبلی برای انتخاب ۱۰ مورد بعدی بررسی می‌شود. تعداد صفر یعنی هنوز نتیجهٔ انتخاب‌شده نداریم.')
+  table(['گروه','کل','دوره','آزمون','میانگین آزمون','انتخاب','میانگین انتخاب'],(r.study||[]).map(z=>[z.key,z.n,z.folds,z.held.n,z.held.ev,z.selected.n,z.selected.ev]))
+  table(['دوره','وضعیت','علت','تعداد تغییر'],r.events.map(z=>[z.phase,z.state,reasons[z.reason]||z.reason,z.n]))
+  btn('ذخیرهٔ گزارش',()=>download('watch163',r))
+ }
  function admin(r){
+  btn('لیست انتظار هوشمند ۱۶.۳',()=>{tab='watch';return load()})
   btn('آزمایشگاه ۱۶.۲ • مقایسه هفت روز اخیر',async()=>{
    const id=renderId,x=await api('arena')
    if(id!==renderId)return
@@ -123,6 +144,7 @@
    if(tab==='public')stats(r)
    if(tab==='book')portfolio(r)
    if(tab==='admin')admin(r)
+   if(tab==='watch')watchPanel(r)
    if(tab==='ledger'){
     table(['زمان','شناسه','نماد','ورود','حد','هدف','نسخه','خروج','نتیجه R'],r.rows.map(x=>[date(x.t),x.id,x.symbol,x.entry,x.sl,x.tp,x.version,x.trade?.status||x.result,x.r]))
     btn('خروجی تا ۲۰۰۰ سیگنال',()=>download('ledger',r))
@@ -139,8 +161,8 @@
    }
   }catch(e){if(id===renderId)msg.textContent=e.message}
  }
- for(const [k,name] of Object.entries({public:'کارنامه',book:'سبد مجازی',ledger:'دفتر سیگنال',research:'مقایسه روش‌ها',admin:'مدیریت'})){
-  if(k==='admin'&&!adminKey()&&get('gl_isadm')!=='1')continue
+ for(const [k,name] of Object.entries({public:'کارنامه',book:'سبد مجازی',ledger:'دفتر سیگنال',research:'مقایسه روش‌ها',admin:'مدیریت',watch:'لیست انتظار ۱۶.۳'})){
+  if(['admin','watch'].includes(k)&&!adminKey()&&get('gl_isadm')!=='1')continue
   btn(name,()=>{tab=k;return load()},nav).dataset.tab=k
  }
  period.onchange=load;desk.querySelector('#reload16').onclick=load
