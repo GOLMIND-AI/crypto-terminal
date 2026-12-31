@@ -16,7 +16,7 @@
  #gb16 .amount16{color:#45ccb1;font-size:19px;font-weight:bold;direction:ltr;text-align:right}
  #gb16 p{font-size:13px}#gb16 .err16{color:#faab64;overflow-wrap:anywhere}
  </style>
- <div class="bar16"><strong dir="ltr">GOLBIT / 16.3</strong><select aria-label="دوره گزارش"><option value="7">۷ روز</option><option value="30" selected>۳۰ روز</option><option value="90">۹۰ روز</option><option value="365">۳۶۵ روز</option></select><button id="reload16">به‌روزرسانی</button></div>
+ <div class="bar16"><strong dir="ltr">GOLBIT / 16.4</strong><select aria-label="دوره گزارش"><option value="7">۷ روز</option><option value="30" selected>۳۰ روز</option><option value="90">۹۰ روز</option><option value="365">۳۶۵ روز</option></select><button id="reload16">به‌روزرسانی</button></div>
  <nav class="bar16"></nav><div role="status" class="err16"></div><div class="view16"></div>`
  host.prepend(desk)
  const nav=desk.querySelector('nav'),msg=desk.querySelector('[role=status]'),view=desk.querySelector('.view16'),period=desk.querySelector('select')
@@ -36,7 +36,7 @@
  async function api(path,data){
   const headers={'X-GB-Uid':get('gl_uid')}
   if(get('gbToken'))headers.Authorization='Bearer '+get('gbToken')
-  if(adminKey()&&['arena','admin','watch'].includes(path)&&GL_API==='https://api.sgzco.ir')headers['X-Key']=adminKey()
+  if(adminKey()&&['arena','admin','watch','alerts164'].includes(path)&&GL_API==='https://api.sgzco.ir')headers['X-Key']=adminKey()
   if(data)headers['Content-Type']='application/json'
   const res=await fetch(GL_API+'/v16/'+path+'?days='+period.value,{headers,method:data?'POST':'GET',body:data?JSON.stringify(data):undefined,cache:'no-store',signal:AbortSignal.timeout(20000)})
   const r=await res.json();if(!res.ok)throw Error(r.error||'خطای دریافت');return r
@@ -83,9 +83,19 @@
    btn('لغو کلید',async()=>{await api('key',{revoke:true});field.value=''})
   }
  }
+ function alertsPanel(r){
+  node('h4','دفتر هشدارها و آزمون خروج • ۷ روز')
+  node('p','browser هشدار مرورگر، server رکورد موتور سرور، base163 و paper164 شبیه‌سازی لیست انتظارند. history بازپخش قدیم و forward داده تازه است.')
+  node('p','در انتظار '+r.pending+' • وقفه '+r.gaps+' • خطا '+r.errors+' '+r.last)
+  if(typeof alerts164!=='undefined'){const [pending,bad]=alerts164.counts();node('p','ارسال‌نشده روی این دستگاه '+pending+' • ردشده '+bad)}
+  table(['بازه','نوع','تعداد ۱۶.۳','تعداد ۱۶.۴','مشترک','میانگین ۱۶.۳ مشترک','میانگین ۱۶.۴ مشترک'],(r.paired||[]).map(x=>[x.phase,x.mode,x.n163,x.n164,x.matched,x.base.ev,x.next.ev]))
+  table(['روش و منبع','آزمون','تعداد','برد ٪','خالص R','میانگین','پایه مشترک','افت'],r.groups.map(x=>[x.key,x.method,x.n,x.winPct,x.net,x.ev,x.pairedEV,x.dd]))
+  table(['زمان','منبع','نماد','نوع','ورود','هدف اول','حد','بیشینه R','نتیجه ثابت R','۱۶.۴'],r.recent.map(x=>[date(x.t),x.origin,x.sym,x.mode,x.p.e,x.p.a,x.p.s,x.result?.fixed?.mfe,x.result?.fixed?.r,x.result?.v164?.r]))
+  btn('دریافت گزارش',()=>download('alerts164',r))
+ }
  function watchPanel(r){
   const reasons={quality:'امتیاز',room_after_cost:'فضای خالص',risk_distance:'فاصلهٔ توقف',await_trigger:'منتظر تأیید',pullback:'برگشت و تأیید',breakout:'شکست سطح',continuation:'ادامه روند',deadline:'پایان مهلت',stop:'ابطال قیمت',changed:'تغییر مدل یا جهت یا بازار',weak:'افت قدرت',stale:'وقفهٔ داده'}
-  node('h4','لیست انتظار هوشمند • فقط آزمایشگاه')
+  node('h4','لیست انتظار پایه ۱۶.۳ • برای مقایسه دفتر هشدار ۱۶.۴ را ببین')
   node('p','آخرین بررسی '+date(r.last)+' • تأخیر در تسویه '+r.pending+' • وقفه '+r.gaps+' • خطا '+r.errors)
   node('p','تأیید این فهرست یک ورود مجازی است. برای دیدن آخرین وضعیت، به‌روزرسانی را بزن.')
   const group=(st,title)=>{
@@ -104,7 +114,7 @@
   btn('ذخیرهٔ گزارش',()=>download('watch163',r))
  }
  function admin(r){
-  btn('لیست انتظار هوشمند ۱۶.۳',()=>{tab='watch';return load()})
+  btn('لیست انتظار هوشمند ۱۶.۴',()=>{tab='watch';return load()})
   btn('آزمایشگاه ۱۶.۲ • مقایسه هفت روز اخیر',async()=>{
    const id=renderId,x=await api('arena')
    if(id!==renderId)return
@@ -144,6 +154,7 @@
    if(tab==='public')stats(r)
    if(tab==='book')portfolio(r)
    if(tab==='admin')admin(r)
+   if(tab==='alerts164')alertsPanel(r)
    if(tab==='watch')watchPanel(r)
    if(tab==='ledger'){
     table(['زمان','شناسه','نماد','ورود','حد','هدف','نسخه','خروج','نتیجه R'],r.rows.map(x=>[date(x.t),x.id,x.symbol,x.entry,x.sl,x.tp,x.version,x.trade?.status||x.result,x.r]))
@@ -161,8 +172,8 @@
    }
   }catch(e){if(id===renderId)msg.textContent=e.message}
  }
- for(const [k,name] of Object.entries({public:'کارنامه',book:'سبد مجازی',ledger:'دفتر سیگنال',research:'مقایسه روش‌ها',admin:'مدیریت',watch:'لیست انتظار ۱۶.۳'})){
-  if(['admin','watch'].includes(k)&&!adminKey()&&get('gl_isadm')!=='1')continue
+ for(const [k,name] of Object.entries({public:'کارنامه',book:'سبد مجازی',ledger:'دفتر سیگنال',research:'مقایسه روش‌ها',admin:'مدیریت',alerts164:'دفتر هشدار ۱۶.۴',watch:'لیست انتظار ۱۶.۴'})){
+  if(['admin','watch','alerts164'].includes(k)&&!adminKey()&&get('gl_isadm')!=='1')continue
   btn(name,()=>{tab=k;return load()},nav).dataset.tab=k
  }
  period.onchange=load;desk.querySelector('#reload16').onclick=load

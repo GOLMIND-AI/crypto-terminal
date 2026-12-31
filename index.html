@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://s3.tradingview.com https://*.tradingview.com; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; connect-src 'self' https: wss:; frame-src https:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="gl-version" content="16.3.0">
+<meta name="gl-version" content="16.4.0">
 <script>try{if(top!==self)top.location=self.location}catch(e){document.documentElement.style.display="none"}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>GOLBIT</title>
@@ -940,16 +940,80 @@ function closeJ(e,st,pr){e.status=st;e.closeT=Date.now();e.closeP=pr}
 function logSig(sym,dir,entry,tp,sl,src,ttl,score,ctx,tp2,costPct){
   if(window.GL_PRO===false)return;
   if(riskState().locked)return;
-  if(SRVOK&&src==='scan')return;
+  if(src==='scan')src='browser164';
   const A=allJ();
-  if(A.some(e=>e.status==='open'&&e.sym===sym))return;
+  if(A.some(e=>e.status==='open'&&e.sym===sym&&(!e.ttl||Date.now()-e.t<e.ttl)))return;
   const last=[...A].reverse().find(e=>e.sym===sym);
   if(last&&last.side===dir&&Date.now()-(last.closeT||last.t)<15*60000)return;
   const e={id:Date.now(),t:Date.now(),sym,v162:true,side:dir,entry,tp,tp2,costPct,sl,src:src||'cons',ttl:ttl||0,score:Number.isFinite(score)?score:null,status:'open',ctx:ctx||null};
   JR.push(e);saveJ();renderJournal();
   if(src==='scalp')void sync162();
-  if(src!=='scan')notifyTG('⚡ 🕒 '+new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Tehran'})+' | '+nm(sym)+' '+(dir>0?'LONG':'SHORT')+' ('+(src==='scalp'?'اسکالپ':'اجماع')+') | ورود '+usd(entry)+' | SL '+usd(sl)+' | TP '+usd(tp)+(e.score?' | قدرت '+e.score:''),src==='scalp'?{sym,side:dir}:undefined);
+  if(src!=='scan'&&src!=='browser164')notifyTG('⚡ 🕒 '+new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Tehran'})+' | '+nm(sym)+' '+(dir>0?'LONG':'SHORT')+' ('+(src==='scalp'?'اسکالپ':'اجماع')+') | ورود '+usd(entry)+' | SL '+usd(sl)+' | TP '+usd(tp)+(e.score?' | قدرت '+e.score:''),src==='scalp'?{sym,side:dir}:undefined);
 }
+// alert bridge 164
+const alerts164=(()=>{
+ let sending=false
+ const account=()=>localStorage.getItem('gl_uid')||'anon'
+ const prefix=()=> 'gb164/'+encodeURIComponent(account())+'/'
+ function keys(){
+  const a=[]
+  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k?.startsWith(prefix()))a.push(k)}
+  return a.sort()
+ }
+ function blocked(sym,dir,mode,server=false){
+  const now=Date.now()
+  if(allJ().some(j=>j.sym===sym&&j.status==='open'&&(!server||!j.srv)&&(!j.ttl||now-j.t<j.ttl)))return true
+  if(!server){
+   const last=allJ().filter(j=>j.sym===sym).at(-1)
+   if(last&&last.side===dir&&now-(last.closeT||last.t)<15*60000)return true
+  }
+  for(const k of keys()){
+   const item=JSON.parse(localStorage.getItem(k)||'null')
+   if(!item)continue
+   if(now-item.t>3*864e5){localStorage.removeItem(k);continue}
+   if(item.sym!==sym||item.p.d!==dir)continue
+   if(now-item.t<15*60000)return true
+   const j=allJ().find(v=>v.sym===sym&&v.side===dir&&Math.abs(v.t-item.t)<60000)
+   if(j&&j.status!=='open')continue
+   if(now-item.t<(item.mode==='scan'?240:20)*60000)return true
+  }
+  return false
+ }
+ function save(mode,sym,d,score,s){
+  const t=Date.now(),item={mode,sym,t,score,p:{d,e:s.entry,s:s.sl,a:s.tp1,cost:s.costPct??.12},synced:!!s.server164}
+  localStorage.setItem(prefix()+t+'/'+mode+'/'+sym,JSON.stringify(item))
+  void flush()
+ }
+ async function flush(){
+  if(sending||GL_API!=='https://api.sgzco.ir')return
+  sending=true
+  try{
+   const tok=localStorage.getItem('gbToken'),uid=account(),k=sessionStorage.getItem('gl_adm')||(localStorage.getItem('gl_adm_auto')==='1'?localStorage.getItem('gl_adm_keep'):'')
+   if(!k&&!tok)return
+   const headers={'Content-Type':'application/json','X-GB-Uid':uid}
+   if(k)headers['X-Key']=k
+   if(tok)headers.Authorization='Bearer '+tok
+   let n=0
+   for(const key of keys()){
+    if(account()!==uid||n>=8)return
+    const item=JSON.parse(localStorage.getItem(key)||'null')
+    if(!item)continue
+    if(Date.now()-item.t>3*864e5){localStorage.removeItem(key);continue}
+    if(item.synced||item.rejected)continue
+    n++
+    const r=await fetch(GL_API+'/v16/alerts164',{method:'POST',headers,redirect:'error',body:JSON.stringify(item),signal:AbortSignal.timeout(8000)})
+    if(r.status===400)item.rejected=true
+    else if(r.ok&&(await r.json()).ok)item.synced=true
+    else return
+    localStorage.setItem(key,JSON.stringify(item))
+   }
+  }catch{}finally{sending=false}
+ }
+ setInterval(flush,45000);setTimeout(flush,4000)
+ return {blocked,save,flush,counts(){const a=keys().map(k=>JSON.parse(localStorage.getItem(k))).filter(Boolean);return [a.filter(x=>!x.synced&&!x.rejected).length,a.filter(x=>x.rejected).length]}}
+})()
+// end bridge 164
+
 let syncing162=false
 async function sync162(){
  if(syncing162||document.hidden||localStorage.getItem('gl_isadm')!=='1'||GL_API!=='https://api.sgzco.ir')return
@@ -1091,6 +1155,12 @@ async function resolveOpen(){
   try{for(const e of JR.filter(x=>x.status==='open'&&!(x.src==='scalp'&&x.ttl))){
     try{
       const d=await JB(`/api/v3/klines?symbol=${e.sym}&interval=${e.ttl?'1m':'15m'}&startTime=${e.t}&limit=1000`);
+      if(e.src==='browser164'){
+       const start=Math.ceil(e.t/60000)*60000,end=Math.floor(Math.min(Date.now(),e.t+e.ttl)/60000)*60000
+       const b=d.filter(x=>+x[0]>=start&&+x[0]<end)
+       if(b.length!==(end-start)/60000||b.some((x,i)=>+x[0]!==start+i*60000))continue
+       d.splice(0,d.length,...b)
+      }
       for(const k of d){
         const h=+k[2],l=+k[3];
         e.mfe=Math.max(e.mfe||0,(e.side>0?h-e.entry:e.entry-l)/e.entry*100);e.mae=Math.max(e.mae||0,(e.side>0?e.entry-l:h-e.entry)/e.entry*100);
@@ -1122,12 +1192,12 @@ function renderJournal(){
   [...AJ].reverse().slice(0,8).forEach(e=>{
     const tm=new Date(e.t).toLocaleString('fa-IR',{timeZone:'Asia/Tehran',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
     let stx={open:'باز',win:'TP ✓',loss:'SL ✗',expired:'منقضی'}[e.status];
-    if(e.src==='scalp'){
+    if(e.src==='scalp'||e.src==='browser164'){
       if(e.status==='open'&&Date.now()>=e.t+e.ttl)stx='مهلت تمام شد · منتظر داده'
       if(e.status==='expired'&&Number.isFinite(e.closeP))stx='خروج زمانی '+(R(e)>0?'سود':R(e)<0?'زیان':'خنثی')+' '+fa(R(e),3)+'R'
       for(const [tag,t] of [['TP1',e.firstAt],['TP2',e.secondAt]])if(t&&t>e.t+e.ttl&&e.status!=='loss')stx+=' · '+tag+' بعد از مهلت، دقیقه '+fa(Math.ceil((t-e.t)/60000))
     }
-    add(list,e.sym.replace('USDT','')+(e.srv?' [سرور] ':'')+(e.src==='scalp'?' [اسکالپ] ':e.src==='scan'?' [اسکنر] ':' ')+(e.side>0?'LONG':'SHORT')+' @ '+usd(e.entry)+' · '+tm,stx,e.status==='win'?'up':e.status==='loss'?'down':'');
+    add(list,e.sym.replace('USDT','')+(e.srv?' [سرور] ':'')+(e.src==='scalp'?' [اسکالپ] ':e.src==='browser164'?' [اسکنر مرورگر] ':e.src==='scan'?' [اسکنر] ':' ')+(e.side>0?'LONG':'SHORT')+' @ '+usd(e.entry)+' · '+tm,stx,e.status==='win'?'up':e.status==='loss'?'down':'');
   });
   if(!AJ.length)list.append(mk('div','note','هنوز سیگنالی ثبت نشده. وقتی اجماع و تایم‌فریم‌ها هم‌زمان تأیید کنند، خودکار ثبت می‌شود.'));
   try{renderCalib();renderRisk()}catch(e){}
@@ -1382,8 +1452,8 @@ async function runScan(manual){
     let btcBias=0;if(D.BTCUSDT)btcBias=.6*tfTrend(D.BTCUSDT.h4.a)+.4*tfTrend(D.BTCUSDT.h1.a);SC.bias=btcBias;
     SC.res=SCAN.map(x=>D[x]?evalCoin(x,D[x],btcBias):{sym:x,score:0,dir:0,reject:'داده دریافت نشد',reasons:[],warns:[]});
     SC.ts=Date.now();SC.err=null;
-    const best=SC.res.filter(x=>!x.reject&&x.score>=SC.min).sort((p,q)=>q.score-p.score)[0];
-    if(best){fireAlert('scan',best.sym,best.dir,best.score,best.setup);logSig(best.sym,best.dir,best.setup.entry,best.setup.tp1,best.setup.sl,'scan',0,best.score)}
+    const best=SC.res.filter(x=>!x.reject&&x.score>=SC.min&&!alerts164.blocked(x.sym,x.dir,'scan')).sort((p,q)=>q.score-p.score)[0];
+    if(best&&!alerts164.blocked(best.sym,best.dir,'scan')){fireAlert('scan',best.sym,best.dir,best.score,best.setup);logSig(best.sym,best.dir,best.setup.entry,best.setup.tp1,best.setup.sl,'scan',240*60000,best.score,null,best.setup.tp2,.12)}
     resolveOpen();
   }catch(e){SC.err=errMsg(e)}
   finally{SC.busy=false;renderScan()}
@@ -1569,7 +1639,7 @@ function scalpEval(){
   else if(room<1.3*risk)R.why=(d>0?'مقاومت':'حمایت')+' نزدیک است؛ فضا کمتر از ۱٫۳ برابر ریسک';
   else if(rr1<1.0||rr2<1.5)R.why='RR خالص با هزینه '+fa(effCost,2)+'٪ کم است';
   R.setup={entry:mid,maxEntry:mid+d*.12*A5,sl:mid-d*risk,tp1:mid+d*tp1Dist,tp2:mid+d*tp2Dist,rr2,rsi:rs};
-  R.costPct=effCost;
+  R.costPct=effCost;if(R.setup)R.setup.costPct=effCost;
   if(!R.gateOk)R.why='گیت رد شد: '+R.gate.filter(x=>!x.ok).map(x=>x.name).join('، ');
   else if(R.score<minSc)R.why='قدرت سیگنال کمتر از '+fa(minSc)+' است';
   R.ok=R.gateOk&&R.score>=minSc&&!R.why;
@@ -1578,7 +1648,7 @@ function scalpEval(){
 function scalpTick(){
   if(SA.on)return;
   const R=scalpEval();FL.res=R;renderScalp();
-  if(scalpStable(symbol,R)){fireAlert('scalp',symbol,R.dir,R.score,R.setup);logSig(symbol,R.dir,R.setup.entry,R.setup.tp1,R.setup.sl,'scalp',20*60000,R.score,R.ctx,R.setup.tp2,R.costPct)}
+  if(scalpStable(symbol,R)&&!alerts164.blocked(symbol,R.dir,'scalp')){fireAlert('scalp',symbol,R.dir,R.score,R.setup);logSig(symbol,R.dir,R.setup.entry,R.setup.tp1,R.setup.sl,'scalp',20*60000,R.score,R.ctx,R.setup.tp2,R.costPct)}
 }
 
 /* ======================================================================
@@ -1597,7 +1667,7 @@ function saEval(sym){
 function saTick(){
   SCALP_COINS.forEach(sym=>{
     const c=saCoin(sym),R=saEval(sym);c.res=R;
-    if(scalpStable(sym,R)&&R.setup){fireAlert('scalp',sym,R.dir,R.score,R.setup);logSig(sym,R.dir,R.setup.entry,R.setup.tp1,R.setup.sl,'scalp',20*60000,R.score,R.ctx,R.setup.tp2,R.costPct)}
+    if(scalpStable(sym,R)&&R.setup&&!alerts164.blocked(sym,R.dir,'scalp')){fireAlert('scalp',sym,R.dir,R.score,R.setup);logSig(sym,R.dir,R.setup.entry,R.setup.tp1,R.setup.sl,'scalp',20*60000,R.score,R.ctx,R.setup.tp2,R.costPct)}
   });
   SA.ts=Date.now();renderScalp();
 }
@@ -1760,10 +1830,11 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearInte
 function fireAlert(kind,sym,dir,score,s){
   try{
     if(riskState().locked)return;
-    const k=kind+sym+dir,now=Date.now();if(AL.last[k]&&now-AL.last[k]<15*60000)return;AL.last[k]=now;
+    if(alerts164.blocked(sym,dir,kind,!!s?.server164))return;const k=kind+sym+dir,now=Date.now();if(AL.last[k]&&now-AL.last[k]<15*60000)return;AL.last[k]=now;
     const label=kind==='scalp'?'اسکالپ':'اسکنر';
+    if(AL.on&&s?.entry)alerts164.save(kind,sym,dir,score,s);
     alertSig((kind==='scalp'?'⚡ ':'🎯 ')+nm(sym)+' '+(dir>0?'LONG':'SHORT'),
-      label+' | قدرت '+fa(score)+(s?' | ورود '+usd(s.entry)+' | SL '+usd(s.sl)+' | TP '+usd(s.tp1):''),kind,dir>0?'long':'short');
+      label+' | قدرت '+fa(score)+(s?' | ورود '+usd(s.entry)+' | SL '+usd(s.sl)+' | TP '+usd(s.tp1):''),kind,dir>0?'long':'short');return !!AL.on;
   }catch(e){}
 }
 function alertLabel(){$('alertBtn').textContent='هشدار صوتی و اعلان سیگنال معتبر (اسکنر و اسکالپ): '+(AL.on?'روشن':'خاموش')}
@@ -1782,7 +1853,7 @@ async function loadSrvJ(){
   const px=PX();if(!px){SRVOK=false;return}
   try{const d=await J(new URL('journal',px).href);if(!d||!Array.isArray(d.entries))throw new Error('bad');
     SRVJ=d.entries.filter(e=>e&&e.sym&&e.entry>0&&e.tp>0&&e.sl>0);SRVOK=true;
-   SRVJ.forEach(e=>{if(!SEEN.has(e.id)){SEEN.add(e.id);if(seenInit&&e.status==='open'&&e.score>=SC.min)fireAlert('scan',e.sym,e.side,e.score,{entry:e.entry,sl:e.sl,tp1:e.tp,rsi:e.rsi,rsi1h:e.rsi1h})}});seenInit=true;renderJournal()}
+   SRVJ.forEach(e=>{if(!SEEN.has(e.id)){SEEN.add(e.id);if(seenInit&&e.status==='open'&&e.score>=SC.min)fireAlert('scan',e.sym,e.side,e.score,{server164:true,entry:e.entry,sl:e.sl,tp1:e.tp,rsi:e.rsi,rsi1h:e.rsi1h})}});seenInit=true;renderJournal()}
   catch(e){SRVOK=false}
 }
 function notifyTG(){/* غیرفعال: تلگرام فقط اسکنر، طلایی و خطا را از سرور می‌گیرد */}
@@ -2016,7 +2087,7 @@ const rsiZone=v=>{if(!Number.isFinite(v))return'';const n=Math.round(v);return n
 function fireAlert(kind,sym,dir,score,s){
   try{
     if(riskState().locked)return;
-    const k=kind+sym+dir,now=Date.now();if(AL.last[k]&&now-AL.last[k]<15*60000)return;
+    if(alerts164.blocked(sym,dir,kind,!!s?.server164))return;const k=kind+sym+dir,now=Date.now();if(AL.last[k]&&now-AL.last[k]<15*60000)return;
     if(kind==='scalp'){if(score<75)return;AL.grp=AL.grp||{};if(AL.grp[dir]&&now-AL.grp[dir]<600000)return;AL.grp[dir]=now}
     AL.last[k]=now;
     const L=['🕒 ساعت تهران: '+hmT(),(kind==='scalp'?'نوع: اسکالپ ۱۰ تا ۲۰ دقیقه':'نوع: اسکنر فرصت معامله')+' | امتیاز '+fa(score)];
@@ -2026,9 +2097,10 @@ function fireAlert(kind,sym,dir,score,s){
       L.push('TP1: '+usd(s.tp1)+' ('+pcT(s.tp1,s.entry)+')'+(s.tp2?' | TP2: '+usd(s.tp2):''));
       if(s.rr2!=null)L.push('RR خالص: '+fa(s.rr2,2));
     }
-    L.push(kind==='scalp'?'⏳ اعتبار: ۲۰ دقیقه':'⏳ اعتبار: تا TP/SL');
+    L.push(kind==='scalp'?'⏳ اعتبار: ۲۰ دقیقه':s?.server164?'⏳ اعتبار طبق دفتر سرور':'⏳ حداکثر ۴ ساعت یا برخورد به هدف و حد ضرر');L.push(s?.server164?'منبع سرور':'منبع مرورگر');
     if(s&&Number.isFinite(s.rsi))L.push('📍 RSI ('+(kind==='scalp'?'5m':'15m')+'): '+rsiZone(s.rsi)+(Number.isFinite(s.rsi1h)?' | 1h: '+rsiZone(s.rsi1h):''));
-    alertSig((kind==='scalp'?'⚡ ':'🎯 ')+nm(sym)+' '+(dir>0?'🟢 LONG':'🔴 SHORT'),L.join('\n'),kind,dir>0?'long':'short');
+    if(AL.on&&s?.entry)alerts164.save(kind,sym,dir,score,s);
+    alertSig((kind==='scalp'?'⚡ ':'🎯 ')+nm(sym)+' '+(dir>0?'🟢 LONG':'🔴 SHORT'),L.join('\n'),kind,dir>0?'long':'short');return !!AL.on;
   }catch(e){}
 }
 const RT={ttl:30*60000,min:{scalp:40,scanner:50},data:(()=>{try{return JSON.parse(ls.get('recent2'))||{scalp:{},scanner:{}}}catch(e){return{scalp:{},scanner:{}}}})(),open:{scalp:false,scanner:false}};
@@ -2249,7 +2321,7 @@ function setSub(k,v){
       'اگر بیش از ۲۰ دقیقه نگه داشتی، دید روند اسکنر: هدف '+usd(A.tp1)+' | SL روند '+usd(A.sl),'','هم‌جهتی دو موتور احتمال را بهتر می‌کند ولی تضمین نیست. حجم کم و حد ضرر.'].join('\n');
     const title='🏆 پیشنهاد طلایی · '+nm(sym)+' '+(dir>0?'🟢 LONG':'🔴 SHORT');
     beepGold();try{if(navigator.vibrate)navigator.vibrate([400,150,400,150,400,150,700])}catch(e){}
-    toast(title,body,'gold');systemNotify(title,body);
+    alerts164.save('gold',sym,dir,avg,s);toast(title,body,'gold');systemNotify(title,body);
   }
   function goldCheck(sym,dir){
     try{const now=Date.now();if(GD.last[sym]&&now-GD.last[sym]<30*60000)return false;
@@ -2268,7 +2340,7 @@ function setSub(k,v){
     try{if(window.GL_PRO===false||riskState().locked)return;const now=Date.now();
       if(kind==='scalp'&&score>=65)GD.scalp[sym]={dir,score,s,t:now};
       if(kind==='scan'&&score>=70)GD.scan[sym]={dir,score,s,t:now};
-      if((kind==='scalp'&&score>=65||kind==='scan'&&score>=70)&&goldCheck(sym,dir))return}catch(e){}
+      if((kind==='scalp'&&score>=65||kind==='scan'&&score>=70)&&!s?.server164&&goldCheck(sym,dir))return !!AL.on}catch(e){}
     return _fa(kind,sym,dir,score,s);
   };
 })();
@@ -2880,8 +2952,9 @@ async function akey() {
   if(typeof fireAlert==='function'){
     const origFA=fireAlert;
     fireAlert=function(kind,sym,dir,score,s){
+      if(alerts164.blocked(sym,dir,kind,!!s?.server164))return false;
       const r=origFA.apply(this,arguments);
-      if(!remoteFiring && getKey() && (kind==='scan'||kind==='gold'||(kind==='scalp'&&score>=65))){
+      if(r && !s?.server164 && !remoteFiring && getKey() && (kind==='scan'||kind==='gold'||(kind==='scalp'&&score>=65))){
         syncNow({ id:kind+'_'+sym+'_'+dir+'_'+Math.floor(Date.now()/60000), kind, sym, dir, score, s, dev:myDev }, true);
       }
       return r;
@@ -3285,6 +3358,6 @@ html body{padding-bottom:118px!important}
 })();
 </script>
    <script src="golbit-i18n.js?v=1601"></script>
-<script src="lab.js?v=160"></script><script src="desk16.js?v=163"></script></body>
+<script src="lab.js?v=160"></script><script src="desk16.js?v=164"></script></body>
 
 </html>
